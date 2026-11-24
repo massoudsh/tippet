@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -8,131 +8,114 @@ import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { calculateSellerTrustScore, summarizeSellerItems } from "@/lib/seller";
-import { faNumber, faPercent, formatToman } from "@/lib/utils";
+import { formatToman, faNumber, faPercent } from "@/lib/utils";
 
-const demoItems = [
-  { id: "1", title: "کت جین وینتیج", price: 1480000, status: "ACTIVE" as const, completeness: 92, views: 184, contacts: 12 },
-  { id: "2", title: "هودی استریت‌ویر", price: 920000, status: "RESERVED" as const, completeness: 86, views: 96, contacts: 6 },
-  { id: "3", title: "بارانی زعفرانی", price: 2100000, status: "SOLD" as const, completeness: 94, views: 220, contacts: 19 },
-];
+type SellerItem = { id: string; title: string; price: number; status: "ACTIVE" | "RESERVED" | "SOLD" | "REMOVED"; completeness: number; views: number; contacts: number };
+type Offer = { id: string; amount: number; status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED"; expiresAt: string; item: { id: string; title: string; price: number }; buyer: { name: string | null; phone: string } };
 
-const statusLabel = {
-  ACTIVE: "فعال",
-  RESERVED: "رزرو شده",
-  SOLD: "فروخته‌شده",
-  REMOVED: "حذف‌شده",
-} as const;
-
-const statusVariant = {
-  ACTIVE: "success",
-  RESERVED: "warning",
-  SOLD: "secondary",
-  REMOVED: "destructive",
-} as const;
+const statusLabels = { ACTIVE: "فعال", RESERVED: "رزرو", SOLD: "فروخته‌شده", REMOVED: "حذف‌شده" } as const;
+const offerLabels = { PENDING: "در انتظار پاسخ", ACCEPTED: "پذیرفته‌شده", DECLINED: "ردشده", EXPIRED: "منقضی" } as const;
 
 export default function SellerPage() {
-  const [selected, setSelected] = useState<string[]>([]);
+  const [items, setItems] = useState<SellerItem[] | null>(null);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [summary, setSummary] = useState<{ active: number; sold: number; contacts: number; averageCompleteness: number } | null>(null);
+  const [trustScore, setTrustScore] = useState(0);
+  const [authError, setAuthError] = useState(false);
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const summary = useMemo(() => summarizeSellerItems(demoItems), []);
-  const trustScore = useMemo(() => calculateSellerTrustScore(demoItems), []);
+  const [busy, setBusy] = useState("");
 
-  function toggle(id: string) {
-    setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
-  }
+  const load = useCallback(async () => {
+    const response = await fetch("/api/seller/items");
+    if (response.status === 401) return setAuthError(true);
+    if (!response.ok) return setError("بارگذاری آگهی‌ها ناموفق بود.");
+    const payload = await response.json();
+    setItems(payload.items);
+    setSummary(payload.summary);
+    setTrustScore(payload.trustScore);
+    const offerResponse = await fetch("/api/offers?scope=seller");
+    if (offerResponse.ok) setOffers((await offerResponse.json()).offers);
+  }, []);
 
-  function selectActive() {
-    setSelected(demoItems.filter((item) => item.status === "ACTIVE").map((item) => item.id));
-    setNotice("آگهی‌های فعال انتخاب شدند. تغییر گروهی وضعیت هنوز به API وصل نیست.");
+  useEffect(() => { void load(); }, [load]);
+
+  async function decide(offer: Offer, action: "ACCEPT" | "DECLINE") {
+    setBusy(offer.id); setError(""); setNotice("");
+    const response = await fetch(`/api/offers/${offer.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
+    const payload = await response.json();
+    setBusy("");
+    if (!response.ok) return setError(payload.error || "پاسخ به پیشنهاد ناموفق بود.");
+    setOffers(offers.map((current) => current.id === offer.id ? { ...current, status: payload.offer.status } : current));
+    setNotice(action === "ACCEPT" ? "پیشنهاد پذیرفته شد. برای نهایی‌کردن فروش، وضعیت آگهی را رزرو یا فروخته‌شده کن؛ پرداخت داخل تیپت انجام نمی‌شود." : "پیشنهاد رد شد.");
   }
 
   return (
     <AppShell active="seller" className="space-y-6">
       <PageHeader
-        eyebrow="پنل ساده فروشنده"
-        title="مدیریت آگهی‌ها و وضعیت فروش"
-        description="آگهی‌های نمونه برای نمایش جریان کار فروشنده. ثبت واقعی از مسیر «آگهی جدید» انجام می‌شود."
-        actions={
-          <LinkButton href="/seller/new" variant="brand">
-            ثبت آگهی جدید
-          </LinkButton>
-        }
+        eyebrow="پنل فروشنده"
+        title="آگهی‌ها، پیشنهادها و وضعیت فروش"
+        description="همهٔ اعداد از آگهی‌های واقعی حساب تو محاسبه می‌شوند."
+        actions={<LinkButton href="/seller/new" variant="brand">ثبت آگهی جدید</LinkButton>}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Metric title="آگهی فعال" value={faNumber(summary.active)} />
-        <Metric title="فروخته‌شده" value={faNumber(summary.sold)} />
-        <Metric title="درخواست تماس" value={faNumber(summary.contacts)} />
-        <Metric title="کامل‌بودن" value={faPercent(summary.averageCompleteness)} />
-        <Metric title="امتیاز اعتماد" value={faPercent(trustScore)} />
-      </div>
+      {authError && <EmptyState title="برای مدیریت آگهی‌ها وارد شو" description="پیشنهادهای قیمت و آمار آگهی‌ها فقط برای صاحب آگهی نمایش داده می‌شود." action={<LinkButton href="/auth?next=/seller" variant="brand">ورود با موبایل</LinkButton>} />}
+      {error && <Alert variant="destructive">{error}</Alert>}
+      {notice && <Alert variant="success">{notice}</Alert>}
+      {!items && !authError && !error && <p role="status">در حال بارگذاری…</p>}
+
+      {summary && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Metric title="آگهی فعال" value={faNumber(summary.active)} />
+          <Metric title="فروخته‌شده" value={faNumber(summary.sold)} />
+          <Metric title="درخواست تماس" value={faNumber(summary.contacts)} />
+          <Metric title="کامل‌بودن" value={faPercent(summary.averageCompleteness)} />
+        </div>
+      )}
+      {summary && <p className="text-sm text-muted-foreground">امتیاز اعتماد {faPercent(trustScore)} — بر پایهٔ کامل‌بودن و تعامل آگهی‌ها، نه معاملهٔ تأییدشده.</p>}
 
       <Card>
         <CardContent className="space-y-4 p-5">
-          <div className="grid gap-2 md:grid-cols-3">
-            <Button type="button" variant="secondary" onClick={selectActive}>
-              انتخاب آگهی‌های فعال
-            </Button>
-            <Button
-              type="button"
-              variant="brand"
-              disabled={selected.length === 0}
-              onClick={() =>
-                setNotice(
-                  selected.length === 0
-                    ? "ابتدا چند آگهی انتخاب کن."
-                    : `تغییر گروهی به فروخته‌شده برای ${faNumber(selected.length)} آگهی — به‌زودی به API وصل می‌شود.`,
-                )
-              }
-            >
-              تغییر گروهی به فروخته‌شده
-            </Button>
-            <LinkButton href="/ingestion" variant="outline">
-              ورود آگهی با مجوز
-            </LinkButton>
-          </div>
-
-          {notice && <Alert variant="warning">{notice}</Alert>}
-
-          {demoItems.length === 0 ? (
-            <EmptyState
-              title="هنوز آگهی نداری"
-              description="اولین آیتم وینتیج یا استریت‌ویر را ثبت کن."
-              action={
-                <LinkButton href="/seller/new" variant="brand">
-                  ثبت آگهی
-                </LinkButton>
-              }
-            />
-          ) : (
-            <div className="overflow-hidden rounded-overlay border-line border-border">
-              {demoItems.map((item) => {
-                const checked = selected.includes(item.id);
-                return (
-                  <article
-                    key={item.id}
-                    className="grid gap-3 border-b border-border p-4 last:border-b-0 md:grid-cols-[auto_1fr_auto_auto_auto] md:items-center"
-                  >
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggle(item.id)}
-                        className="size-4 accent-[var(--brand)]"
-                        aria-label={`انتخاب ${item.title}`}
-                      />
-                      <span className="sr-only">انتخاب</span>
-                    </label>
-                    <div>
-                      <h2 className="font-semibold">{item.title}</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">{formatToman(item.price)}</p>
+          <h2 className="text-xl font-semibold">پیشنهادهای قیمت</h2>
+          {!offers.length ? <p className="text-sm text-muted-foreground">هنوز پیشنهادی دریافت نکرده‌ای.</p> : (
+            <ul className="space-y-3">
+              {offers.map((offer) => (
+                <li key={offer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-border p-3">
+                  <div>
+                    <p className="font-semibold">{offer.item.title}</p>
+                    <p className="text-sm text-muted-foreground">
+                      پیشنهاد {formatToman(offer.amount)} از {formatToman(offer.item.price)} · {offer.buyer.name ?? offer.buyer.phone}
+                    </p>
+                  </div>
+                  <Badge variant={offer.status === "PENDING" ? "warning" : offer.status === "ACCEPTED" ? "success" : "secondary"}>{offerLabels[offer.status]}</Badge>
+                  {offer.status === "PENDING" && (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="brand" loading={busy === offer.id} onClick={() => decide(offer, "ACCEPT")}>پذیرش</Button>
+                      <Button size="sm" variant="outline" disabled={busy === offer.id} onClick={() => decide(offer, "DECLINE")}>رد</Button>
                     </div>
-                    <Badge variant={statusVariant[item.status]}>{statusLabel[item.status]}</Badge>
-                    <span className="text-sm text-muted-foreground">{faNumber(item.views)} بازدید</span>
-                    <span className="text-sm text-brand">{faNumber(item.contacts)} تماس</span>
-                  </article>
-                );
-              })}
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <h2 className="text-xl font-semibold">آگهی‌های من</h2>
+          {items && !items.length && <EmptyState title="هنوز آگهی نداری" description="اولین آیتم وینتیج یا استریت‌ویر را ثبت کن." action={<LinkButton href="/seller/new" variant="brand">ثبت آگهی</LinkButton>} />}
+          {items && items.length > 0 && (
+            <div className="overflow-hidden rounded-overlay border-line border-border">
+              {items.map((item) => (
+                <article key={item.id} className="grid gap-3 border-b border-border p-4 last:border-b-0 md:grid-cols-[1fr_auto_auto] md:items-center">
+                  <div>
+                    <LinkButton href={`/items/${item.id}`} variant="ghost" size="sm">{item.title}</LinkButton>
+                    <p className="mt-1 text-sm text-muted-foreground">{formatToman(item.price)} · {faNumber(item.views)} بازدید · {faNumber(item.contacts)} تماس</p>
+                  </div>
+                  <Badge variant={item.status === "ACTIVE" ? "success" : item.status === "RESERVED" ? "warning" : item.status === "SOLD" ? "secondary" : "destructive"}>{statusLabels[item.status]}</Badge>
+                </article>
+              ))}
             </div>
           )}
         </CardContent>
@@ -142,12 +125,5 @@ export default function SellerPage() {
 }
 
 function Metric({ title, value }: { title: string; value: string }) {
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <p className="text-sm text-muted-foreground">{title}</p>
-        <p className="mt-2 text-2xl font-display">{value}</p>
-      </CardContent>
-    </Card>
-  );
+  return <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 text-2xl font-display">{value}</p></CardContent></Card>;
 }

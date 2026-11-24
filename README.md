@@ -39,6 +39,43 @@ npm --prefix web test
 
 رتبه‌بندی فعلی فید rule-based و قابل‌تکرار است. تغییرات رتبه‌بندی باید با fixture ثابت و معیارهای precision@5/10، نرخ نقض بودجه، تطابق دسته/سایز، cold-start و latency ارزیابی شوند. embedding تا زمان تکمیل ارزیابی آفلاین، مسیر rollback و بررسی حریم خصوصی فعال نمی‌شود.
 
+## Rival feature rollout — 2026-11-24
+
+### Rivals reviewed
+
+| Market | Product | Features observed |
+| --- | --- | --- |
+| International | [Vinted](https://www.vinted.co.uk/help/435) | Saved searches with a "+N new" counter, [bundles from one seller](https://www.vinted.com/help/260) with seller bundle discounts, follower alerts for new listings and price drops |
+| International | [Poshmark](https://blog.poshmark.com/2026/03/25/your-complete-guide-to-poshmarks-features-tools) | Bundles, seller bundle-discount settings, private offers to likers, offer expiry |
+| International | [Depop](https://thriftwagon.com/how-does-depop-work) | Buyer offers the seller can accept, counter, or decline; bundles |
+| Iran | Divar | General classifieds: search filters, in-app messaging, listing management |
+| Iran | Komodaa | Fashion resale focus with social commerce and payment-provider releases |
+| Iran | Basalam | Seller storefronts and marketplace ordering |
+
+### Five features added
+
+| # | Feature | Rival source | Implementation |
+| --- | --- | --- | --- |
+| 1 | Saved searches with a "+N new" counter | Vinted | `SavedSearch` model, `/api/saved-searches`, save/remove panel on `/search`; the counter resets when `lastSeenAt` advances |
+| 2 | Private price offers with expiry and accept/decline | Poshmark, Depop | `Offer` model, `/api/offers`, offer box on item pages, seller inbox with 48-hour expiry and buyer notifications |
+| 3 | Follow a seller and get new-listing alerts | Vinted | `SellerFollow` model, `/api/follow`, follow button on item pages, followers notified on publish, `/notifications` |
+| 4 | Bundle pricing from a single seller, with seller discount | Vinted, Poshmark | `calculateBundleTotal`, `POST /api/bundles`, seller discount settings in `/profile`, bundle calculator in `/outfits` |
+| 5 | In-app notification centre | Divar, Komodaa | `Notification` model, `/api/notifications`, `/notifications` page with unread state and "mark all read" |
+
+### Deliberate limits
+
+- Offers are private price signals only. There is **no payment**: accepting an offer notifies the buyer, and the seller still moves the listing to reserved/sold manually.
+- Offers below 50% of list price are rejected instead of silently accepted, and a buyer can have only one open offer per item.
+- Bundle totals are quotes, not orders; checkout and inventory locking are still absent.
+- Follow alerts fire on publish only; price-drop notifications are modelled but not emitted yet.
+- Saved searches compute the new-listing count on read; there is no background scheduler.
+- The seller dashboard now reads real listings and offers instead of demo rows.
+- All new UI is Persian/RTL, keyboard-operable, and labels unavailable or unverified states explicitly.
+
+Migration: `web/prisma/migrations/20261124000000_add_social_offers_and_alerts`.
+
+Validation: 86 tests pass (one PostgreSQL integration test skipped without a database); typecheck passes; lint passes with the existing font warning. No browser or visual testing was performed.
+
 ## Competitive and UX review — 2026-10-26
 
 This is a source/code review, not a live usability benchmark. Iranian reference products are Divar (general classifieds), Komodaa (fashion resale/social commerce), and Basalam (seller marketplace). Public descriptions are incomplete; the opportunities below do **not** imply competitors lack these features.

@@ -29,6 +29,8 @@ model User {
   contactPhone    String?
   whatsappUrl     String?
   telegramUrl     String?
+  bundleDiscountPercent Int @default(0)
+  bundleMinItems        Int @default(2)
   createdAt DateTime @default(now())
 
   styleProfile  StyleProfile?
@@ -36,6 +38,91 @@ model User {
   interactions  Interaction[]
   otpChallenges OtpChallenge[]
   sessions      Session[]
+  savedSearches SavedSearch[]
+  offers        Offer[]       @relation("BuyerOffers")
+  offersAsSeller Offer[]      @relation("SellerOffers")
+  followers     SellerFollow[] @relation("FollowedSeller")
+  following     SellerFollow[] @relation("FollowingBuyer")
+  notifications Notification[]
+}
+
+model SavedSearch {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String
+  query      String?
+  city       String?
+  category   String?
+  size       String?
+  maxPrice   Int?
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, query, city, category, size, maxPrice])
+  @@index([userId, createdAt])
+}
+
+model SellerFollow {
+  id         String   @id @default(uuid())
+  followerId String
+  follower   User     @relation("FollowingBuyer", fields: [followerId], references: [id], onDelete: Cascade)
+  sellerId   String
+  seller     User     @relation("FollowedSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([followerId, sellerId])
+  @@index([sellerId])
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+
+model Offer {
+  id        String      @id @default(uuid())
+  itemId    String
+  item      Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  buyerId   String
+  buyer     User        @relation("BuyerOffers", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    User        @relation("SellerOffers", fields: [sellerId], references: [id], onDelete: Cascade)
+  amount    Int
+  status    OfferStatus @default(PENDING)
+  expiresAt DateTime
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([itemId, status])
+  @@index([buyerId, createdAt])
+  @@index([sellerId, status])
+}
+
+enum NotificationType {
+  NEW_FOLLOWING_ITEM
+  SAVED_SEARCH_MATCH
+  OFFER_RECEIVED
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  PRICE_DROP
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String?
+  itemId    String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt, createdAt])
 }
 
 model StyleProfile {
@@ -147,6 +234,7 @@ model Item {
   images       ItemImage[]
   styleTags    ItemStyleTag[]
   interactions Interaction[]
+  offers       Offer[]
   @@index([sellerId, status])
   @@index([city, status])
   @@index([categoryId, status])

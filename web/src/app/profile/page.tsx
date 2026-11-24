@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatToman } from "@/lib/utils";
+import { BundleSettings } from "@/components/items/bundle-settings";
 
 export default async function ProfilePage() {
   const user = await getSessionUser();
@@ -87,6 +88,7 @@ export default async function ProfilePage() {
               </CardContent>
             </Card>
           </div>
+          <BundleSettings />
           <LogoutButton />
         </>
       )}

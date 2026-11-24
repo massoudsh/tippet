@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { getItemById } from "@/lib/items";
+import { getSessionUser } from "@/lib/auth";
+import { OfferBox } from "@/components/items/offer-box";
 import { formatToman } from "@/lib/utils";
 
 import { conditionLabels, availabilityLabels } from "@/lib/product-labels";
@@ -13,6 +15,8 @@ import { conditionLabels, availabilityLabels } from "@/lib/product-labels";
 export default async function ItemPage({ params }: { params: { id: string } }) {
   const item = await getItemById(params.id);
   if (!item) notFound();
+  const viewer = await getSessionUser();
+  const canOffer = Boolean(viewer) && viewer!.id !== item.sellerId && item.status === "ACTIVE";
 
   return (
     <AppShell active="feed" className="space-y-6">
@@ -53,6 +57,7 @@ export default async function ItemPage({ params }: { params: { id: string } }) {
             </div>
 
             <p className="text-sm text-muted-foreground">مشخصات توسط فروشنده ثبت شده‌اند؛ تأیید اصالت یا تضمین اندازه نیستند. پرداخت و ارسال داخل تیپت فعال نیست.</p>
+            <OfferBox itemId={item.id} sellerId={item.sellerId} listPrice={item.price} canOffer={canOffer} />
             <ItemActions itemId={item.id} whatsappUrl={item.seller.whatsappUrl} telegramUrl={item.seller.telegramUrl} available={item.status === "ACTIVE"} showPhase2Links />
           </CardContent>
         </Card>

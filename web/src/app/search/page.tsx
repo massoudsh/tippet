@@ -8,6 +8,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/input";
 import { faNumber } from "@/lib/utils";
 import { listItems, itemSearchSchema } from "@/lib/items";
+import { getSessionUser } from "@/lib/auth";
+import { listSavedSearches } from "@/lib/social";
+import { SavedSearches } from "@/components/items/saved-searches";
 
 export default async function SearchPage({
   searchParams,
@@ -20,6 +23,8 @@ export default async function SearchPage({
   const parsed = itemSearchSchema.safeParse(raw);
   const filters = parsed.success ? parsed.data : itemSearchSchema.parse({});
   const items = parsed.success ? await listItems(filters) : [];
+  const user = await getSessionUser();
+  const savedSearches = user ? await listSavedSearches(user.id) : [];
   const hasFilters = Boolean(filters.q || filters.city || filters.category || filters.size || filters.minPrice || filters.maxPrice);
 
   return (
@@ -74,6 +79,7 @@ export default async function SearchPage({
         </CardContent>
       </Card>
 
+      {user && <SavedSearches initial={savedSearches.map((search) => ({ id: search.id, label: search.label, query: search.query, city: search.city, category: search.category, size: search.size, maxPrice: search.maxPrice, newCount: search.newCount }))} current={{ q: raw.q, city: raw.city, category: raw.category, size: raw.size, maxPrice: raw.maxPrice }} />}
       <nav aria-label="فیلترهای فعال" className="flex flex-wrap gap-2">
         {Object.entries({ q: "عبارت", city: "شهر", category: "دسته", size: "سایز", minPrice: "حداقل قیمت", maxPrice: "حداکثر قیمت" }).filter(([key]) => raw[key]).map(([key, label]) => {
           const next = new URLSearchParams(Object.entries(raw).filter(([name, value]) => name !== key && value !== undefined) as [string, string][]);
