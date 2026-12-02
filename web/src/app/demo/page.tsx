@@ -38,7 +38,10 @@ export default function DemoPage() {
   return (
     <main className="min-h-screen bg-[#070a12] px-5 py-8 text-stone-50">
       <section className="mx-auto max-w-5xl space-y-6">
-        <a className="text-sm text-stone-400 transition hover:text-white" href="/">بازگشت به تیپت</a>
+        <nav aria-label="مسیرهای دمو" className="flex flex-wrap gap-4 text-sm">
+          <a className="text-stone-400 hover:text-white" href="/">بازگشت به تیپت</a>
+          <a className="text-amber-200 underline underline-offset-4 hover:text-white" href="/studio">استودیوی دست‌دوم با داده‌های نمونه</a>
+        </nav>
         <header className="rounded-[2rem] border border-white/10 bg-white/[0.07] p-6 shadow-2xl shadow-black/20 md:p-10">
           <div className="flex flex-col justify-between gap-5 md:flex-row md:items-start">
             <div>

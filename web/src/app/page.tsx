@@ -63,6 +63,7 @@ export default function HomePage() {
                 ثبت سریع آگهی
               </LinkButton>
             </div>
+            <LinkButton href="/studio" variant="secondary">استودیوی دست‌دوم · دموی تعاملی</LinkButton>
             <div className="grid max-w-md grid-cols-3 gap-2">
               <Stat value={faPercent(92)} label="بیشترین تطابق" />
               <Stat value="۴" label="سیگنال اعتماد" />

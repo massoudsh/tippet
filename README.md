@@ -39,6 +39,18 @@ npm --prefix web test
 
 رتبه‌بندی فعلی فید rule-based و قابل‌تکرار است. تغییرات رتبه‌بندی باید با fixture ثابت و معیارهای precision@5/10، نرخ نقض بودجه، تطابق دسته/سایز، cold-start و latency ارزیابی شوند. embedding تا زمان تکمیل ارزیابی آفلاین، مسیر rollback و بررسی حریم خصوصی فعال نمی‌شود.
 
+## Secondhand Studio — interactive mock marketplace
+
+Open `/studio` from the home page or `/demo`. The Persian RTL studio uses six fictional garments and three local-style drops. It requires no sign-in or database, never writes to the live marketplace, and resets on page reload.
+
+| International reference | Feature adapted for Tippet |
+| --- | --- |
+| [Poshmark: Posh Parties](https://blog.poshmark.com/posh-parties-101/) | Neighborhood-themed drops: pick a story to load a starter capsule and a budget. These are presets, not live events. |
+| [Depop: Outfits](https://www.depop.com/blog/introducing-outfits/) | Three-piece capsule: swap pieces and see the total and remaining budget update in toman. |
+| [Vinted: listing descriptions](https://www.vinted.com/help/4/49-how-to-describe-your-item) | Fit Mirror: compare the flat width of a garment you own with a sample item's measurements. |
+| [Vestiaire Collective: quality control](https://faq.vestiairecollective.com/hc/en-us/articles/29575022823313-What-is-quality-control) | Garment Passport: inspect disclosed fabric, wear and repairs. This is mock seller disclosure, not authentication. |
+| [eBay: Product Research](https://www.ebay.com/help/selling/selling-tools/product-research?id=4853) | Price Radar: see where an asking price sits among fictional sold comparables; not a market valuation. |
+
 ## Rival feature rollout — 2026-11-24
 
 ### Rivals reviewed
