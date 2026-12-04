@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { summarizeSellerItems, calculateSellerTrustScore, type SellerPanelItem } from "@/lib/seller";
+import { sellerReputation } from "@/lib/reviewService";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -27,6 +28,7 @@ export async function GET() {
     items: panelItems,
     summary: summarizeSellerItems(panelItems),
     trustScore: calculateSellerTrustScore(panelItems),
+    reputation: await sellerReputation(user.id),
   });
 }
 

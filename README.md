@@ -76,9 +76,9 @@ Open `/studio` from the home page or `/demo`. The Persian RTL studio uses six fi
 
 ### Deliberate limits
 
-- Offers are private price signals only. There is **no payment**: accepting an offer notifies the buyer, and the seller still moves the listing to reserved/sold manually.
+- Offers are private price signals. Payment runs through the secure checkout added on 2026-12-04 (see below); accepting an offer alone does not charge anyone.
 - Offers below 50% of list price are rejected instead of silently accepted, and a buyer can have only one open offer per item.
-- Bundle totals are quotes, not orders; checkout and inventory locking are still absent.
+- Bundle totals are quotes, not orders; each item still has to be bought separately through secure checkout.
 - Follow alerts fire on publish only; price-drop notifications are modelled but not emitted yet.
 - Saved searches compute the new-listing count on read; there is no background scheduler.
 - The seller dashboard now reads real listings and offers instead of demo rows.
@@ -87,6 +87,40 @@ Open `/studio` from the home page or `/demo`. The Persian RTL studio uses six fi
 Migration: `web/prisma/migrations/20261124000000_add_social_offers_and_alerts`.
 
 Validation: 86 tests pass (one PostgreSQL integration test skipped without a database); typecheck passes; lint passes with the existing font warning. No browser or visual testing was performed.
+
+## Secure checkout, verified reputation, and in-app chat — 2026-12-04
+
+Three gaps identified after the rival review: deals ended in WhatsApp with no record, sellers had no verified history, and chat was a static mock.
+
+| # | Area | What shipped |
+| --- | --- | --- |
+| 1 | Escrow checkout | `Order` model, `/checkout`, `/orders`, `/orders/[id]`; Zarinpal gateway plus an explicitly labelled mock gateway; buyer pays item price + platform fee, funds sit in `HELD`, release on buyer confirmation or 72-hour auto-release; seller refund while held |
+| 2 | Verified reputation | `Review` model tied to released orders only, star + text reviews, seller rating average and completed-sale count on item and seller pages, phone-verified badge set at OTP verification |
+| 3 | Chat and shipping | `ChatThread`/`ChatMessage` models, `/chat` thread list and conversation, "message seller" from item and order pages, shipping method + tracking code entered by the seller at dispatch |
+
+### Payment and security rules
+
+- Amounts are read from the database, never from the client; the gateway callback verifies the authority server-side with the merchant ID and the stored buyer total.
+- Callbacks are idempotent (`updateMany` guarded on `AWAITING_PAYMENT`) and cannot release funds; only the buyer's confirmation or the auto-release timer can.
+- One open order per listing (`AWAITING_PAYMENT`/`HELD`), no self-purchase, fee rate clamped to 0–20%.
+- The mock gateway is refused in production unless `PAYMENT_ALLOW_MOCK=1`; the checkout UI says plainly that no real money moves.
+- Reviews require a `RELEASED` order and the buyer as author; one review per order (`Review.orderId` unique).
+- Chat threads are limited to the buyer and seller of that item; message bodies are capped at 1000 characters.
+- Auto-release is settled lazily on read because this deployment has no background worker.
+
+### Configuration
+
+`PAYMENT_GATEWAY` (`mock`|`zarinpal`), `ZARINPAL_MERCHANT_ID`, `ZARINPAL_SANDBOX`, `PUBLIC_BASE_URL`, `PLATFORM_FEE_RATE` (default `0.05`). See `.env.docker.example`.
+
+### Limits
+
+- Refunds are recorded in the app; the actual Zarinpal refund API is not called, so money movement must still be completed in the gateway panel.
+- Shipping is a tracking-code handoff, not a carrier integration; there is no label printing or pickup booking.
+- No chat attachments, push notifications, or read receipts beyond the unread counter.
+
+Migration: `web/prisma/migrations/20261204000000_add_orders_reviews_and_chat`.
+
+Validation: 108 tests pass (one PostgreSQL integration test skipped without a database); typecheck passes; lint passes with the existing font warning. No browser or visual testing was performed, and the migration has not been run against a live database here.
 
 ## Competitive and UX review — 2026-10-26
 

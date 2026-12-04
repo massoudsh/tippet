@@ -80,14 +80,20 @@ export function ItemActions({
             تلگرام (در دسترس نیست)
           </Button>
         )}
-        {showPhase2Links && (
+        {showPhase2Links && available && (
           <>
-            <Button variant="ghost" disabled title="چت داخلی در فازهای بعد فعال می‌شود">
-              چت داخلی (به‌زودی)
-            </Button>
-            <Button variant="ghost" disabled title="پرداخت امن در فازهای بعد فعال می‌شود">
-              پرداخت امن (به‌زودی)
-            </Button>
+            <LinkButton href={`/chat?itemId=${itemId}`} variant="outline">
+              پیام به فروشنده
+            </LinkButton>
+            <LinkButton href={`/checkout?itemId=${itemId}`} variant="brand">
+              خرید امن
+            </LinkButton>
+          </>
+        )}
+        {showPhase2Links && !available && (
+          <>
+            <Button variant="outline" disabled title="این کالا دیگر فعال نیست">پیام به فروشنده</Button>
+            <Button variant="brand" disabled title="این کالا دیگر فعال نیست">خرید امن</Button>
           </>
         )}
       </div>

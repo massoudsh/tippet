@@ -44,6 +44,14 @@ model User {
   followers     SellerFollow[] @relation("FollowedSeller")
   following     SellerFollow[] @relation("FollowingBuyer")
   notifications Notification[]
+  phoneVerifiedAt DateTime?
+  orders        Order[]       @relation("BuyerOrders")
+  ordersAsSeller Order[]      @relation("SellerOrders")
+  reviewsWritten Review[]     @relation("ReviewsWritten")
+  reviewsReceived Review[]    @relation("ReviewsReceived")
+  chatThreads   ChatThread[]  @relation("BuyerChats")
+  chatThreadsAsSeller ChatThread[] @relation("SellerChats")
+  chatMessages  ChatMessage[]
 }
 
 model SavedSearch {
@@ -97,6 +105,8 @@ model Offer {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
+  order Order?
+
   @@index([itemId, status])
   @@index([buyerId, createdAt])
   @@index([sellerId, status])
@@ -109,6 +119,12 @@ enum NotificationType {
   OFFER_ACCEPTED
   OFFER_DECLINED
   PRICE_DROP
+  ORDER_PAID
+  ORDER_SHIPPED
+  ORDER_RELEASED
+  ORDER_REFUNDED
+  NEW_MESSAGE
+  NEW_REVIEW
 }
 
 model Notification {
@@ -119,10 +135,116 @@ model Notification {
   title     String
   body      String?
   itemId    String?
+  orderId   String?
+  threadId  String?
   readAt    DateTime?
   createdAt DateTime         @default(now())
 
   @@index([userId, readAt, createdAt])
+}
+
+// ---------- معاملهٔ امن، نظر و گفت‌وگو ----------
+
+enum OrderStatus {
+  AWAITING_PAYMENT
+  HELD
+  RELEASED
+  REFUNDED
+  CANCELLED
+}
+
+enum ShippingMethod {
+  PICKUP
+  POST
+  TIPAX
+}
+
+enum PaymentGateway {
+  MOCK
+  ZARINPAL
+}
+
+model Order {
+  id              String          @id @default(uuid())
+  itemId          String
+  item            Item            @relation(fields: [itemId], references: [id])
+  buyerId         String
+  buyer           User            @relation("BuyerOrders", fields: [buyerId], references: [id])
+  sellerId        String
+  seller          User            @relation("SellerOrders", fields: [sellerId], references: [id])
+  offerId         String?         @unique
+  offer           Offer?          @relation(fields: [offerId], references: [id])
+  amount          Int
+  platformFee     Int
+  buyerTotal      Int
+  status          OrderStatus     @default(AWAITING_PAYMENT)
+  shippingMethod  ShippingMethod  @default(PICKUP)
+  shippingNote    String?
+  trackingCode    String?
+  gateway         PaymentGateway  @default(MOCK)
+  gatewayAuthority String?
+  gatewayRefId    String?
+  paidAt          DateTime?
+  shippedAt       DateTime?
+  releasedAt      DateTime?
+  refundedAt      DateTime?
+  autoReleaseAt   DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  review Review?
+
+  @@index([buyerId, createdAt])
+  @@index([sellerId, status])
+  @@index([itemId, status])
+  @@index([gatewayAuthority])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  orderId   String   @unique
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation("ReviewsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    User     @relation("ReviewsReceived", fields: [sellerId], references: [id], onDelete: Cascade)
+  rating    Int
+  body      String?
+  createdAt DateTime @default(now())
+
+  @@index([sellerId, createdAt])
+}
+
+model ChatThread {
+  id        String        @id @default(uuid())
+  itemId    String
+  item      Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  buyerId   String
+  buyer     User          @relation("BuyerChats", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    User          @relation("SellerChats", fields: [sellerId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+
+  @@unique([itemId, buyerId])
+  @@index([sellerId, updatedAt])
+  @@index([buyerId, updatedAt])
+}
+
+model ChatMessage {
+  id        String     @id @default(uuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User       @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime   @default(now())
+  readAt    DateTime?
+
+  @@index([threadId, createdAt])
 }
 
 model StyleProfile {
@@ -235,6 +357,9 @@ model Item {
   styleTags    ItemStyleTag[]
   interactions Interaction[]
   offers       Offer[]
+  orders       Order[]
+  reviews      Review[]
+  chatThreads  ChatThread[]
   @@index([sellerId, status])
   @@index([city, status])
   @@index([categoryId, status])

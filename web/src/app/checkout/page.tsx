@@ -1,50 +1,85 @@
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/layout/page-header";
-import { ComingSoonBanner } from "@/components/ui/coming-soon";
-import { Card, CardContent } from "@/components/ui/card";
-import { calculateEscrowBreakdown, nextEscrowStatus } from "@/lib/escrow";
-import { formatToman } from "@/lib/utils";
+import { Alert } from "@/components/ui/alert";
+import { LinkButton } from "@/components/ui/button";
+import { getSessionUser } from "@/lib/auth";
+import { parsePlatformFeeRate } from "@/lib/escrow";
+import { isPaymentConfigured, resolveGatewayName } from "@/lib/payments";
+import { prisma } from "@/lib/prisma";
+import { CheckoutFlow } from "./checkout-flow";
 
-const breakdown = calculateEscrowBreakdown({ itemPrice: 1480000, platformFeeRate: 0.05, status: "HELD" });
-const nextStatus = nextEscrowStatus("HELD", "CONFIRM_DELIVERY");
+export const dynamic = "force-dynamic";
 
-export default function CheckoutPage() {
+export default async function CheckoutPage({ searchParams }: { searchParams: { itemId?: string; offerId?: string } }) {
+  const user = await getSessionUser();
+  const query = new URLSearchParams();
+  if (searchParams.itemId) query.set("itemId", searchParams.itemId);
+  if (searchParams.offerId) query.set("offerId", searchParams.offerId);
+  if (!user) redirect(`/auth?next=${encodeURIComponent(`/checkout?${query.toString()}`)}`);
+
+  if (!searchParams.itemId) {
+    return (
+      <AppShell className="space-y-6">
+        <PageHeader title="پرداخت امن" description="برای شروع، یک آگهی را انتخاب کن یا سفارش‌های بازت را ببین." />
+        <Alert variant="info" title="سفارشی برای پرداخت انتخاب نشده">
+          از صفحهٔ آگهی روی «خرید امن» بزن یا سفارش‌های قبلی‌ات را باز کن.
+        </Alert>
+        <div className="flex gap-2">
+          <LinkButton href="/feed" variant="brand">رفتن به فید</LinkButton>
+          <LinkButton href="/orders" variant="outline">سفارش‌های من</LinkButton>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const item = await prisma.item.findUnique({
+    where: { id: searchParams.itemId },
+    include: {
+      seller: { select: { name: true } },
+      images: { take: 1, orderBy: { order: "asc" }, select: { url: true } },
+    },
+  });
+  if (!item) notFound();
+
+  if (item.sellerId === user.id) {
+    return (
+      <AppShell className="space-y-6">
+        <PageHeader title="پرداخت امن" description="کالای خودت را نمی‌توانی بخری." />
+        <LinkButton href={`/items/${item.id}`} variant="outline">بازگشت به آگهی</LinkButton>
+      </AppShell>
+    );
+  }
+
+  if (item.status !== "ACTIVE") {
+    return (
+      <AppShell className="space-y-6">
+        <PageHeader title="پرداخت امن" description="این کالا دیگر برای خرید فعال نیست." />
+        <Alert variant="warning">{item.title} در وضعیت {item.status} است و سفارش جدید نمی‌پذیرد.</Alert>
+        <LinkButton href="/feed" variant="brand">دیدن آگهی‌های فعال</LinkButton>
+      </AppShell>
+    );
+  }
+
+  const offer = searchParams.offerId
+    ? await prisma.offer.findFirst({
+        where: { id: searchParams.offerId, buyerId: user.id, itemId: item.id, status: "ACCEPTED" },
+        select: { id: true, amount: true },
+      })
+    : null;
+
+  const gateway = resolveGatewayName();
+
   return (
-    <AppShell active="none" className="space-y-6">
-      <PageHeader
-        eyebrow="پرداخت امن داخلی"
-        title="وجه تا تأیید تحویل نزد تیپت نگه داشته می‌شود"
-        description="خریدار پرداخت می‌کند، مبلغ در وضعیت امن می‌ماند و بعد از تأیید تحویل برای فروشنده آزاد می‌شود."
+    <AppShell className="space-y-6">
+      <PageHeader eyebrow="پرداخت امن" title="مبلغ تا تأیید تحویل نزد تیپت می‌ماند" description="خریدار پرداخت می‌کند؛ بعد از تأیید دریافت کالا، وجه برای فروشنده آزاد می‌شود." />
+      <CheckoutFlow
+        item={{ id: item.id, title: item.title, price: item.price, sellerName: item.seller.name ?? "فروشنده تیپت", imageUrl: item.images[0]?.url ?? null }}
+        offer={offer}
+        feeRate={parsePlatformFeeRate(process.env.PLATFORM_FEE_RATE)}
+        gateway={gateway}
+        gatewayConfigured={isPaymentConfigured(gateway)}
       />
-
-      <ComingSoonBanner
-        eyebrow="فاز ۳"
-        title="Escrow هنوز برای تراکنش واقعی فعال نیست"
-        description="منطق محاسبه کارمزد و مرحله بعد پیاده‌سازی شده؛ درگاه پرداخت و آزادسازی وجه در فاز بعد وصل می‌شود."
-        phaseLabel="به‌زودی — خارج از محدوده MVP"
-        primaryHref="/items/vintage-denim-jacket"
-        primaryLabel="بازگشت به آیتم نمونه"
-        secondaryHref="/feed"
-        secondaryLabel="فید کشف"
-      />
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric title="قیمت آیتم" value={formatToman(breakdown.itemPrice)} />
-        <Metric title="کارمزد پلتفرم" value={formatToman(breakdown.platformFee)} />
-        <Metric title="پرداخت خریدار" value={formatToman(breakdown.buyerTotal)} />
-        <Metric title="مرحله بعد" value={nextStatus === "RELEASED" ? "آزادسازی وجه" : String(nextStatus)} />
-      </div>
     </AppShell>
-  );
-}
-
-function Metric({ title, value }: { title: string; value: string }) {
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <p className="text-sm text-muted-foreground">{title}</p>
-        <p className="mt-3 text-xl font-display">{value}</p>
-      </CardContent>
-    </Card>
   );
 }

@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
-import { Button, LinkButton } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { catalogItems } from "@/lib/catalog";
@@ -66,12 +66,9 @@ export default function DemoItemPage() {
                     پیام تلگرام
                   </LinkButton>
                 )}
-                <Button variant="ghost" disabled title="پرداخت امن در فاز ۳">
-                  پرداخت امن (به‌زودی)
-                </Button>
-                <Button variant="ghost" disabled title="چت داخلی در فاز ۳">
-                  چت داخلی (به‌زودی)
-                </Button>
+                <LinkButton href="/feed" variant="brand">
+                  آگهی‌های واقعی با پرداخت امن
+                </LinkButton>
               </div>
             </div>
 

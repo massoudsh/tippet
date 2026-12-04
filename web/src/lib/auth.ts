@@ -74,8 +74,12 @@ export async function verifyOtpChallenge(phoneInput: string, code: string) {
   const user = await prisma.user.upsert({
     where: { phone },
     update: {},
-    create: { phone },
+    create: { phone, phoneVerifiedAt: new Date() },
   });
+
+  if (!user.phoneVerifiedAt) {
+    await prisma.user.update({ where: { id: user.id }, data: { phoneVerifiedAt: new Date() } });
+  }
 
   await prisma.otpChallenge.update({
     where: { id: challenge.id },

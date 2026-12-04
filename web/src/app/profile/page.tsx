@@ -32,6 +32,7 @@ export default async function ProfilePage() {
               ویرایش سلیقه
             </LinkButton>
             <LinkButton href="/closet" variant="outline">کمد ذخیره‌ها</LinkButton>
+            <LinkButton href="/orders" variant="outline">سفارش‌ها</LinkButton>
             <LinkButton href="/feed" variant="outline">
               مشاهده فید
             </LinkButton>
@@ -67,6 +68,7 @@ export default async function ProfilePage() {
         <>
           <Alert variant="success" title="پروفایل فعال است">
             شماره واردشده: <span dir="ltr">{user.phone}</span>
+            {user.phoneVerifiedAt ? " · تأییدشده با پیامک" : ""}
           </Alert>
           <div className="grid gap-4 md:grid-cols-2">
             <ProfileCard title="سایزها" values={sizes} empty="سایزی ثبت نشده" />

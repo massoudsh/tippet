@@ -46,7 +46,7 @@ export function OfferBox({ itemId, sellerId, listPrice, canOffer }: { itemId: st
   return (
     <section aria-label="پیشنهاد قیمت" className="space-y-3 rounded-overlay border border-border bg-secondary/40 p-4">
       <h2 className="font-semibold">پیشنهاد قیمت خصوصی</h2>
-      <p className="text-sm text-muted-foreground">حداقل پیشنهاد {formatToman(minimum)} است و بقیه فقط به این فروشنده نمایش داده می‌شود. پرداخت داخل تیپت انجام نمی‌شود.</p>
+      <p className="text-sm text-muted-foreground">حداقل پیشنهاد {formatToman(minimum)} است و بقیه فقط به این فروشنده نمایش داده می‌شود. بعد از پذیرش پیشنهاد، پرداخت امن از همین صفحه فعال می‌شود.</p>
       {canOffer && (
         <div className="flex flex-wrap items-end gap-2">
           <Field label="مبلغ پیشنهاد (تومان)" htmlFor="offer-amount">

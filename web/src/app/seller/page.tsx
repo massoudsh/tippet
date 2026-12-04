@@ -8,10 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatToman, faNumber, faPercent } from "@/lib/utils";
+import { fa, formatToman, faNumber, faPercent } from "@/lib/utils";
 
 type SellerItem = { id: string; title: string; price: number; status: "ACTIVE" | "RESERVED" | "SOLD" | "REMOVED"; completeness: number; views: number; contacts: number };
 type Offer = { id: string; amount: number; status: "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED"; expiresAt: string; item: { id: string; title: string; price: number }; buyer: { name: string | null; phone: string } };
+type Reputation = { count: number; average: number | null; completedSales: number; phoneVerified: boolean };
+type SellerOrder = { id: string; status: "AWAITING_PAYMENT" | "HELD" | "RELEASED" | "REFUNDED" | "CANCELLED"; buyerTotal: number; createdAt: string; item: { id: string; title: string }; buyer: { name: string | null; phone: string } };
+const orderStatusLabels = { AWAITING_PAYMENT: "در انتظار پرداخت", HELD: "وجه نزد تیپت", RELEASED: "تکمیل‌شده", REFUNDED: "وجه بازگشت", CANCELLED: "لغو‌شده" } as const;
 
 const statusLabels = { ACTIVE: "فعال", RESERVED: "رزرو", SOLD: "فروخته‌شده", REMOVED: "حذف‌شده" } as const;
 const offerLabels = { PENDING: "در انتظار پاسخ", ACCEPTED: "پذیرفته‌شده", DECLINED: "ردشده", EXPIRED: "منقضی" } as const;
@@ -19,6 +22,8 @@ const offerLabels = { PENDING: "در انتظار پاسخ", ACCEPTED: "پذیر
 export default function SellerPage() {
   const [items, setItems] = useState<SellerItem[] | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [orders, setOrders] = useState<SellerOrder[]>([]);
+  const [reputation, setReputation] = useState<Reputation | null>(null);
   const [summary, setSummary] = useState<{ active: number; sold: number; contacts: number; averageCompleteness: number } | null>(null);
   const [trustScore, setTrustScore] = useState(0);
   const [authError, setAuthError] = useState(false);
@@ -34,8 +39,11 @@ export default function SellerPage() {
     setItems(payload.items);
     setSummary(payload.summary);
     setTrustScore(payload.trustScore);
+    setReputation(payload.reputation);
     const offerResponse = await fetch("/api/offers?scope=seller");
     if (offerResponse.ok) setOffers((await offerResponse.json()).offers);
+    const orderResponse = await fetch("/api/orders?scope=seller");
+    if (orderResponse.ok) setOrders((await orderResponse.json()).orders);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -47,7 +55,7 @@ export default function SellerPage() {
     setBusy("");
     if (!response.ok) return setError(payload.error || "پاسخ به پیشنهاد ناموفق بود.");
     setOffers(offers.map((current) => current.id === offer.id ? { ...current, status: payload.offer.status } : current));
-    setNotice(action === "ACCEPT" ? "پیشنهاد پذیرفته شد. برای نهایی‌کردن فروش، وضعیت آگهی را رزرو یا فروخته‌شده کن؛ پرداخت داخل تیپت انجام نمی‌شود." : "پیشنهاد رد شد.");
+    setNotice(action === "ACCEPT" ? "پیشنهاد پذیرفته شد؛ خریدار حالا می‌تواند پرداخت امن را از صفحهٔ آگهی انجام دهد." : "پیشنهاد رد شد.");
   }
 
   return (
@@ -72,7 +80,12 @@ export default function SellerPage() {
           <Metric title="کامل‌بودن" value={faPercent(summary.averageCompleteness)} />
         </div>
       )}
-      {summary && <p className="text-sm text-muted-foreground">امتیاز اعتماد {faPercent(trustScore)} — بر پایهٔ کامل‌بودن و تعامل آگهی‌ها، نه معاملهٔ تأییدشده.</p>}
+      {reputation && (
+        <p className="text-sm text-muted-foreground">
+          {reputation.average === null ? "هنوز نظری ثبت نشده" : <>امتیاز خریداران <strong>{fa(reputation.average)}</strong> از ۵ ({faNumber(reputation.count)} نظر)</>} · {faNumber(reputation.completedSales)} فروش تکمیل‌شده{reputation.phoneVerified ? " · تأییدشده با پیامک" : ""}
+        </p>
+      )}
+      {summary && <p className="text-sm text-muted-foreground">امتیاز اعتماد آگهی {faPercent(trustScore)} — بر پایهٔ کامل‌بودن و تعامل آگهی‌ها، جدا از امتیاز خریداران.</p>}
 
       <Card>
         <CardContent className="space-y-4 p-5">
@@ -94,6 +107,28 @@ export default function SellerPage() {
                       <Button size="sm" variant="outline" disabled={busy === offer.id} onClick={() => decide(offer, "DECLINE")}>رد</Button>
                     </div>
                   )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold">فروش‌های من</h2>
+            <LinkButton href="/orders" variant="ghost" size="sm">مدیریت سفارش‌ها</LinkButton>
+          </div>
+          {!orders.length ? <p className="text-sm text-muted-foreground">هنوز سفارشی ثبت نشده است.</p> : (
+            <ul className="space-y-2">
+              {orders.slice(0, 6).map((order) => (
+                <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border p-3">
+                  <div>
+                    <LinkButton href={`/orders/${order.id}`} variant="ghost" size="sm" className="px-0">{order.item.title}</LinkButton>
+                    <p className="text-sm text-muted-foreground">{order.buyer.name ?? order.buyer.phone} · {formatToman(order.buyerTotal)}</p>
+                  </div>
+                  <Badge variant={order.status === "HELD" ? "brand" : order.status === "RELEASED" ? "success" : order.status === "REFUNDED" ? "secondary" : "warning"}>{orderStatusLabels[order.status]}</Badge>
                 </li>
               ))}
             </ul>

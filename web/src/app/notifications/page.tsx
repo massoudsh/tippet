@@ -7,7 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button, LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 
-type Notification = { id: string; type: string; title: string; body: string | null; itemId: string | null; readAt: string | null; createdAt: string };
+type Notification = { id: string; type: string; title: string; body: string | null; itemId: string | null; orderId: string | null; threadId: string | null; readAt: string | null; createdAt: string };
 
 export default function NotificationsPage() {
   const [items, setItems] = useState<Notification[] | null>(null);
@@ -42,7 +42,11 @@ export default function NotificationsPage() {
               {!item.readAt && <span className="text-xs font-bold text-primary">جدید</span>}
             </div>
             {item.body && <p className="mt-1 text-sm text-muted-foreground">{item.body}</p>}
-            {item.itemId && <LinkButton href={`/items/${item.itemId}`} variant="ghost" size="sm" className="mt-2">مشاهدهٔ کالا</LinkButton>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {item.itemId && <LinkButton href={`/items/${item.itemId}`} variant="ghost" size="sm">مشاهدهٔ کالا</LinkButton>}
+              {item.orderId && <LinkButton href={`/orders/${item.orderId}`} variant="ghost" size="sm">مشاهدهٔ سفارش</LinkButton>}
+              {item.threadId && <LinkButton href={`/chat?thread=${item.threadId}`} variant="ghost" size="sm">پاسخ در گفت‌وگو</LinkButton>}
+            </div>
           </li>
         ))}
       </ul>

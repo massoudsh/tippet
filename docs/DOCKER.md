@@ -46,6 +46,7 @@ The container runs with `NODE_ENV=production`, so two integrations are mandatory
 
 - **Image storage**: local disk storage is disabled in production. Without `STORAGE_UPLOAD_ENDPOINT`, item image uploads fail. Mounting a volume over `public/uploads` does not change this behaviour.
 - **SMS**: without `SMS_PROVIDER_ENDPOINT` and `SMS_PROVIDER_TOKEN`, OTP login fails because codes are only returned in development.
+- **Payments**: `PAYMENT_GATEWAY=mock` keeps checkout in demo mode and never moves real money. For real payments set `PAYMENT_GATEWAY=zarinpal`, provide `ZARINPAL_MERCHANT_ID`, and set `PUBLIC_BASE_URL` to the public HTTPS address so the gateway can call `/api/payments/callback`. Mock payments are refused under `NODE_ENV=production` unless `PAYMENT_ALLOW_MOCK=1` is set explicitly.
 
 Because uploads are served from the app's own `public/` directory only in development, production deployments should place uploaded files behind the remote storage/CDN endpoint.
 
